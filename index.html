@@ -4,12 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barrio Puerto — Calles preferidas</title>
-<style>
+
+  @font-face{font-family:"avenir next regular";src:url("fuentes/avenir-next-regular.ttf");font-weight:400}
+@font-face{font-family:"avenir next demibold";src:url("fuentes/avenir-next-demibold.ttf");font-weight:600}
+@font-face{font-family:"avenir next heavy";src:url("fuentes/avenir-next-heavy.ttf");font-weight:800}
   :root{
     --ink:#111;
     --muted:#888;
     --sep:0px;      /* sin separacion entre calles */
-    --font:"Avenir Next","Avenir","Nunito Sans","Helvetica Neue",Arial,sans-serif;
+    --font:"Avenir Next",sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   /* pantalla completa: --lado lo calcula ajustarTamano() */
@@ -206,10 +209,9 @@
   .landing-derecha{grid-column:2;grid-row:2;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}
   .antetitulo{text-transform:uppercase;color:var(--muted)}
   .landing .antetitulo{letter-spacing:.12em;font-size:clamp(10px,min(1.6vh,1vw),14px);margin-bottom:3.4em}
-  /* titulo recortado: canvas debajo, capa blanca con mix-blend-mode:screen encima */
+  /* titulo recortado: canvas debajo, capa blanca con mix-blend-mode:screen encima (su sombra blanca tapa el borde en Safari) */
   .titulo-recorte{position:relative;isolation:isolate;cursor:default}
-  /* margen de 1px para que Safari no muestre el borde del canvas */
-  .titulo-fondo{position:absolute;left:1px;top:1px;width:calc(100% - 2px);height:calc(100% - 2px);display:block}
+  .titulo-fondo{position:absolute;inset:0;width:100%;height:100%;display:block}
   .landing-titulo{position:relative;margin:0;padding:.04em 0 .2em;background:#fff;color:#000;mix-blend-mode:screen;box-shadow:0 0 0 4px #fff;
     font-size:var(--fs-titulo);font-weight:800;letter-spacing:-.025em;line-height:1.02;text-transform:none}
   .landing-texto{font-size:clamp(15px,min(2.6vh,1.6vw),23px);line-height:1.6;color:#444}
@@ -229,6 +231,11 @@
   .landing.apilada .antetitulo{margin-bottom:2em}
   .landing.apilada .landing-texto{font-size:clamp(14px,min(2.3vh,2.4vw),19px)}
   /* celular */
+  /* pantallas anchas y bajas (ej. Windows con escala 125%): titulo en una linea y detalle mas bajo, para agrandar los cuadrados */
+  @media (min-aspect-ratio:17/10) and (max-height:760px) and (min-width:900px){
+    h1 span{display:inline}
+    .detalle{height:clamp(90px,15vh,165px)}
+  }
   @media (max-width:640px){
     .seccion{padding:2.5vh 4vw}
     .contexto-grid{grid-template-columns:1fr;row-gap:2.5vh}
@@ -1377,7 +1384,8 @@ function crearVisualizacion(raiz){
     if (unidad) return;   // en la conclusion basta con centrar
     const vacio = det.offsetHeight - parseFloat(getComputedStyle(det).fontSize) * 1.6;   // alto vacio del detalle
     const margen = parseFloat(getComputedStyle(raiz).paddingBottom) || 0;
-    const achicar = Math.max(0, (vacio - 2 * margen) / 2);   // cuanto se achican los cuadrados
+    const holgura = Math.min(1, Math.max(0, (innerHeight - 700) / 60));   // en pantallas bajas no se achica
+    const achicar = Math.max(0, (vacio - 2 * margen) / 2) * holgura;   // cuanto se achican los cuadrados
     const bajar = achicar * .6 + margen;                // cuanto baja el contenido
     pagina.style.paddingTop = bajar + "px";
     det.style.marginBottom = -(bajar - achicar) + "px";
@@ -1386,6 +1394,7 @@ function crearVisualizacion(raiz){
   function ajustarTamano(){
     pagina.classList.remove("centrada");   // para medir se usa todo el alto
     centrarVertical();
+    pagina.style.removeProperty("--gap");
     const gap = parseFloat(getComputedStyle(pagina).getPropertyValue("--gap")) / 100 * innerWidth || 0;
     const porAncho = (pagina.clientWidth - gap) / 2;
     // se repite porque el alto de los nombres depende del tamano
@@ -1399,6 +1408,11 @@ function crearVisualizacion(raiz){
       lado = Math.max(120, Math.min(porAncho, contMapas.clientHeight - extra - 4));
     }
     pagina.style.setProperty("--lado", Math.floor(lado) + "px");
+    // pantallas anchas y bajas: las ciudades se separan para no dejar margenes enormes a los lados
+    if (innerHeight <= 760 && innerWidth / innerHeight > 1.7 && innerWidth >= 900){
+      const repartido = Math.min((pagina.clientWidth - 2 * Math.floor(lado)) / 3, Math.floor(lado));
+      if (repartido > gap) pagina.style.setProperty("--gap", repartido + "px");
+    }
     pagina.classList.add("centrada");      // centrado vertical
     dibujarTodo();
   }
@@ -1484,7 +1498,7 @@ const landingCuadros = (() => {
   }
 
   function medir(){
-    ancho = zona.clientWidth - 2; alto = zona.clientHeight - 2;   // canvas 1px adentro
+    ancho = zona.clientWidth; alto = zona.clientHeight;
     // tamano de cuadradito proporcional al titulo
     const fs = parseFloat(getComputedStyle(zona.querySelector(".landing-titulo")).fontSize);
     celda = Math.max(3, fs / 13);
@@ -1611,6 +1625,8 @@ function ajustarLanding(){
 ajustarLanding();
 if (document.fonts) document.fonts.ready.then(ajustarLanding);
 window.addEventListener("resize", () => { clearTimeout(esperaMarco); esperaMarco = setTimeout(ajustarLanding, 80); });
+// al cargar la tipografia cambian los altos: se recalcula todo
+if (document.fonts) document.fonts.ready.then(() => window.dispatchEvent(new Event("resize")));
 </script>
 </body>
 </html>
